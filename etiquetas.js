@@ -354,7 +354,7 @@ async function verificarParaImprimir(idPerfil) {
   const p = perfiles()[idPerfil];
   const sensor = await getval('media_sensor'), lectura = p.lectura ? await getval('sensor_select') : null;
   if (sensor !== p.sensor || (p.lectura && lectura !== p.lectura))
-    throw Object.assign(new Error(`La impresora tiene el sensor en "${sensor}${lectura ? ' (' + lectura + ')' : ''}" y el rollo "${p.nombre}" pide "${p.sensor}${p.lectura ? ' (' + p.lectura + ')' : ''}". Toca "Cambiar a este rollo" en la pestaña Rollos.`), { codigo: 409 });
+    throw Object.assign(new Error(`La impresora tiene el sensor en "${sensor}${lectura ? ' (' + lectura + ')' : ''}" y el rollo "${p.nombre}" pide "${p.sensor}${p.lectura ? ' (' + p.lectura + ')' : ''}". En la pestaña Rollos toca "Solo poner sensor (sin calibrar)" (o "Cambiar a este rollo" para calibrar).`), { codigo: 409 });
 }
 
 // ─── Actualización de la página desde GitHub ────────────────────────

@@ -1057,7 +1057,14 @@ function pintarRollos() {
   $('#rol-actual').textContent = ESTADO.perfil ? `Rollo cargado: ${nombrePerfil(ESTADO.perfil)} · sensor de la impresora: ${ESTADO.sensor || '?'}${ESTADO.lectura ? ' (' + ESTADO.lectura + ')' : ''}` : 'Todavía no se eligió qué rollo está cargado.';
   const pc = PERFILES[ESTADO.perfil];
   if (pc && ESTADO.sensor && (ESTADO.sensor !== pc.sensor || (pc.lectura && ESTADO.lectura && ESTADO.lectura !== pc.lectura)))
-    $('#rol-actual').textContent += ` ⚠️ No coincide con el rollo (${pc.sensor}${pc.lectura ? ' ' + pc.lectura : ''}): toca "Cambiar a este rollo" en ${nombrePerfil(ESTADO.perfil)}.`;
+  {
+    $('#rol-actual').textContent += ` ⚠️ No coincide con el rollo (${pc.sensor}${pc.lectura ? ' ' + pc.lectura : ''}). `;
+    const b = document.createElement('button');
+    b.className = 'primario';
+    b.textContent = `Poner sensor de ${nombrePerfil(ESTADO.perfil)} (sin calibrar)`;
+    b.onclick = () => accionRollo(ESTADO.perfil, 'yapuesto', b);
+    $('#rol-actual').append(b);
+  }
   const campos = [['nombre', 'Nombre', 'text'], ['ancho', 'Ancho (mm)', 'number'], ['alto', 'Alto (mm)', 'number'],
     ['sensor', 'Sensor', 'sel'], ['lectura', 'Lectura del sensor', 'lectura'], ['refXmm', 'Origen X (mm)', 'number'], ['refYmm', 'Origen Y (mm)', 'number'],
     ['columnas', 'Columnas', 'number'], ['separacion', 'Separación entre columnas (mm)', 'number'],
@@ -1074,7 +1081,7 @@ function pintarRollos() {
       }).join('')}</div>
       <div class="botones">
         <button data-acc="cargar" class="primario">Cambiar a este rollo</button>
-        <button data-acc="yapuesto" title="Ajusta el sensor sin calibrar (si la impresora ya estaba calibrada para este rollo)">Ya está puesto</button>
+        <button data-acc="yapuesto" title="Pone en la impresora el sensor y la lectura de este rollo, sin calibrar ni avanzar papel. Úsalo después de apagar y prender la impresora.">Solo poner sensor (sin calibrar)</button>
         <button data-acc="centrar" title="Pone el Origen X para que la etiqueta quede al centro del cabezal de 108 mm (el rollo va centrado por las guías)">Centrar X</button>
         <button data-acc="prueba">Prueba de márgenes</button>
         <button data-acc="quitar" class="peligro">Quitar</button>
@@ -1120,7 +1127,7 @@ async function accionRollo(id, acc, boton) {
       mensaje(msg, calibrar ? 'Ajustando el sensor y calibrando… (la impresora va a avanzar algunas etiquetas)' : 'Ajustando el sensor…');
       await api('POST', '/api/rollo', { perfil: id, sinCalibrar: !calibrar });
       await refrescarEstado(); EDIT_PERF = null; pintarRollos();
-      mensaje(msg, `Listo: rollo "${nombrePerfil(id)}" cargado${calibrar ? ' y calibrado' : ''}.`, 'ok');
+      mensaje(msg, calibrar ? `Listo: rollo "${nombrePerfil(id)}" cargado y calibrado.` : `Listo: sensor de "${nombrePerfil(id)}" puesto (sin calibrar).`, 'ok');
     }
     if (acc === 'prueba') { await api('POST', '/api/prueba', { perfil: id }); mensaje(msg, 'Prueba enviada: el marco debe quedar a 2 mm de cada borde.', 'ok'); }
   } catch (er) { mensaje(msg, er.message, 'mal'); }
