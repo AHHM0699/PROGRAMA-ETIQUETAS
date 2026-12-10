@@ -1030,8 +1030,8 @@ const ANCHO_CABEZAL_MM = 108;
 const ROLLOS_MEDIDOS = [
   { id: 'blancas-brillosas', marca: 'rollo-blancas-brillosas-v2', nombre: 'BLANCAS BRILLOSAS',
     medidas: { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0, sensor: 'gap', lectura: 'transmissive' } },
-  { id: 'precios', marca: 'rollo-precios-v2', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
-    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3, sensor: 'gap', lectura: 'transmissive' } },
+  { id: 'precios', marca: 'rollo-precios-v3', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
+    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3, gapFilas: 3, sensor: 'gap', lectura: 'transmissive' } },
 ];
 async function asegurarRollosMedidos() {
   if (!Object.keys(PERFILES).length) return;           // sin respuesta del Samsung: no tocar nada
@@ -1067,7 +1067,7 @@ function pintarRollos() {
   }
   const campos = [['nombre', 'Nombre', 'text'], ['ancho', 'Ancho (mm)', 'number'], ['alto', 'Alto (mm)', 'number'],
     ['sensor', 'Sensor', 'sel'], ['lectura', 'Lectura del sensor', 'lectura'], ['refXmm', 'Origen X (mm)', 'number'], ['refYmm', 'Origen Y (mm)', 'number'],
-    ['columnas', 'Columnas', 'number'], ['separacion', 'Separación entre columnas (mm)', 'number'],
+    ['columnas', 'Columnas', 'number'], ['separacion', 'Separación entre columnas (mm)', 'number'], ['gapFilas', 'Espacio entre filas (mm, vacío = el de la calibración)', 'number'],
     ['densidad', 'Densidad (vacío = la de la impresora)', 'number'], ['velocidad', 'Velocidad (vacío = la de la impresora)', 'number'], ['ribbon', 'Usa cinta (ribbon)', 'bool']];
   $('#rol-lista').innerHTML = Object.entries(EDIT_PERF).map(([id, p]) => `
     <div class="rollo ${id === ESTADO.perfil ? 'cargado' : ''}" data-id="${id}">
