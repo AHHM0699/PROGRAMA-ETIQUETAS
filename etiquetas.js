@@ -267,7 +267,9 @@ function cabeceraTSPL(p) {
   // verdad está y no según lo que guardó al calibrar otro rollo. Visto el
   // 2026-12-10: PRECIOS (20 mm) andaba, se cambió a BLANCAS BRILLOSAS (32 mm)
   // y al volver a PRECIOS cada fila terminaba con el LED rojo parpadeando.
+  // Marca negra: lo mismo con BLINE (alto de la marca).
   if (p.sensor === 'gap' && +p.gapFilas > 0) l.push(`GAP ${+p.gapFilas} mm,0 mm`);
+  if (p.sensor === 'black mark' && +p.gapFilas > 0) l.push(`BLINE ${+p.gapFilas} mm,0 mm`);
   if (p.referenciaY | 0) l.push(`SHIFT ${p.referenciaY | 0}`);
   if (p.densidad != null && p.densidad !== '') l.push(`DENSITY ${p.densidad | 0}`);
   if (p.velocidad != null && p.velocidad !== '') l.push(`SPEED ${p.velocidad | 0}`);

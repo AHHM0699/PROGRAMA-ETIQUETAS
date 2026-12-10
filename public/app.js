@@ -1067,7 +1067,7 @@ function pintarRollos() {
   }
   const campos = [['nombre', 'Nombre', 'text'], ['ancho', 'Ancho (mm)', 'number'], ['alto', 'Alto (mm)', 'number'],
     ['sensor', 'Sensor', 'sel'], ['lectura', 'Lectura del sensor', 'lectura'], ['refXmm', 'Origen X (mm)', 'number'], ['refYmm', 'Origen Y (mm)', 'number'],
-    ['columnas', 'Columnas', 'number'], ['separacion', 'Separación entre columnas (mm)', 'number'], ['gapFilas', 'Espacio entre filas (mm, vacío = el de la calibración)', 'number'],
+    ['columnas', 'Columnas', 'number'], ['separacion', 'Separación entre columnas (mm)', 'number'], ['gapFilas', 'Espacio entre filas o alto de la marca negra (mm, vacío = lo de la calibración)', 'number'],
     ['densidad', 'Densidad (vacío = la de la impresora)', 'number'], ['velocidad', 'Velocidad (vacío = la de la impresora)', 'number'], ['ribbon', 'Usa cinta (ribbon)', 'bool']];
   $('#rol-lista').innerHTML = Object.entries(EDIT_PERF).map(([id, p]) => `
     <div class="rollo ${id === ESTADO.perfil ? 'cargado' : ''}" data-id="${id}">
