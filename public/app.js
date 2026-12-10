@@ -970,23 +970,35 @@ $('#dis-borrar').onclick = async () => {
 let EDIT_PERF = null;
 const ANCHO_CABEZAL_MM = 108;
 
-// Rollo BLANCAS BRILLOSAS (dic-2026): papel de 62 × 35 mm con 2.5 mm a cada
-// lado y 1 mm abajo + 2 mm arriba → etiqueta de 57 × 32 mm (gap de 3 mm).
-// El rollo va centrado en el cabezal: Origen X = (108 − 57) / 2 = 25.5 mm.
-// Se crea una sola vez por dispositivo; si ya existe uno con ese nombre,
-// solo se corrigen sus medidas y el origen (se respeta sensor y cinta).
-async function asegurarBlancasBrillosas() {
-  const MARCA = 'rollo-blancas-brillosas-v1';
-  try { if (localStorage.getItem(MARCA)) return; } catch (e) { return; }
+// Rollos medidos (dic-2026). Se crean una sola vez por dispositivo; si ya
+// existe uno con ese nombre, solo se corrigen medidas y origen (se respeta
+// sensor y cinta). El rollo va centrado en el cabezal de 108 mm:
+// Origen X = (108 − ancho total) / 2.
+//  · BLANCAS BRILLOSAS: papel 62 × 35 mm, 2.5 mm a cada lado, 1 mm abajo y
+//    2 mm arriba → etiqueta 57 × 32 mm, Origen X 25.5 mm.
+//  · 2 COLUMNAS 20x30: medido con wincha sobre fotos (papel ~45.5 mm):
+//    etiquetas de 20 × 30 mm, 3 mm entre columnas y 3 mm entre filas →
+//    ancho total 43 mm, Origen X 32.5 mm.
+const ROLLOS_MEDIDOS = [
+  { id: 'blancas-brillosas', marca: 'rollo-blancas-brillosas-v1', nombre: 'BLANCAS BRILLOSAS',
+    medidas: { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0 } },
+  { id: 'dos-columnas-20x30', marca: 'rollo-dos-columnas-20x30-v1', nombre: '2 COLUMNAS 20x30',
+    medidas: { ancho: 20, alto: 30, referenciaX: Math.round(32.5 * PMM), referenciaY: 0, columnas: 2, separacion: 3 } },
+];
+async function asegurarRollosMedidos() {
   if (!Object.keys(PERFILES).length) return;           // sin respuesta del Samsung: no tocar nada
-  const medidas = { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0 };
+  let pend;
+  try { pend = ROLLOS_MEDIDOS.filter(r => !localStorage.getItem(r.marca)); } catch (e) { return; }
+  if (!pend.length) return;
   const todos = JSON.parse(JSON.stringify(PERFILES));
-  const id = Object.keys(todos).find(k => (todos[k].nombre || '').trim().toUpperCase() === 'BLANCAS BRILLOSAS');
-  if (id) Object.assign(todos[id], medidas);
-  else todos['blancas-brillosas'] = { nombre: 'BLANCAS BRILLOSAS', sensor: 'gap', lectura: '', ribbon: true, densidad: null, velocidad: null, ...medidas };
+  for (const r of pend) {
+    const id = Object.keys(todos).find(k => (todos[k].nombre || '').trim().toUpperCase() === r.nombre);
+    if (id) Object.assign(todos[id], r.medidas);
+    else todos[r.id] = { nombre: r.nombre, sensor: 'gap', lectura: '', ribbon: true, densidad: null, velocidad: null, ...r.medidas };
+  }
   try {
     await api('PUT', '/api/perfiles', { perfiles: todos });
-    try { localStorage.setItem(MARCA, '1'); } catch (e) {}
+    try { pend.forEach(r => localStorage.setItem(r.marca, '1')); } catch (e) {}
     EDIT_PERF = null;
     await refrescarEstado();
   } catch (e) { /* se reintenta la próxima vez que se abra la página */ }
@@ -1104,7 +1116,7 @@ $('#ver-buscar').onclick = async () => {
 // ─── Inicio ─────────────────────────────────────────────────────────
 (async () => {
   await refrescarEstado();
-  await asegurarBlancasBrillosas();
+  await asegurarRollosMedidos();
   try { await cargarListaPlantillas(); } catch (e) { /* sin servidor */ }
   await elegirParaImprimir();
   abrirEnEditor(nuevaPlantilla());
