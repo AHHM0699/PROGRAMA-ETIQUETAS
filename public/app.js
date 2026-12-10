@@ -1027,11 +1027,16 @@ const ANCHO_CABEZAL_MM = 108;
 // v2: lectura TRANSMISIVA fija. Con "Automática", si el rollo anterior era
 // Conmemorativas (gap reflectivo) el sensor seguía en reflectivo, no veía el
 // gap de estos papeles y la impresora seguía de largo.
+// v4 (PRECIOS): MARCA NEGRA + REFLECTIVA. Con gap transmisivo, después de
+// pasar por BLANCAS BRILLOSAS la calibración por red terminaba con LED rojo
+// y cada fila se paraba en error. Calibrada con el botón FEED en marca negra
+// reflectiva lee cada espacio entre filas como una marca e imprime bien
+// (probado el 2026-12-10).
 const ROLLOS_MEDIDOS = [
   { id: 'blancas-brillosas', marca: 'rollo-blancas-brillosas-v2', nombre: 'BLANCAS BRILLOSAS',
     medidas: { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0, sensor: 'gap', lectura: 'transmissive' } },
-  { id: 'precios', marca: 'rollo-precios-v3', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
-    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3, gapFilas: 3, sensor: 'gap', lectura: 'transmissive' } },
+  { id: 'precios', marca: 'rollo-precios-v4', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
+    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3, gapFilas: null, sensor: 'black mark', lectura: 'reflective' } },
 ];
 async function asegurarRollosMedidos() {
   if (!Object.keys(PERFILES).length) return;           // sin respuesta del Samsung: no tocar nada
