@@ -968,6 +968,29 @@ $('#dis-borrar').onclick = async () => {
 
 // ─── Rollos ─────────────────────────────────────────────────────────
 let EDIT_PERF = null;
+const ANCHO_CABEZAL_MM = 108;
+
+// Rollo BLANCAS BRILLOSAS (dic-2026): papel de 62 × 35 mm con 2.5 mm a cada
+// lado y 1 mm abajo + 2 mm arriba → etiqueta de 57 × 32 mm (gap de 3 mm).
+// El rollo va centrado en el cabezal: Origen X = (108 − 57) / 2 = 25.5 mm.
+// Se crea una sola vez por dispositivo; si ya existe uno con ese nombre,
+// solo se corrigen sus medidas y el origen (se respeta sensor y cinta).
+async function asegurarBlancasBrillosas() {
+  const MARCA = 'rollo-blancas-brillosas-v1';
+  try { if (localStorage.getItem(MARCA)) return; } catch (e) { return; }
+  if (!Object.keys(PERFILES).length) return;           // sin respuesta del Samsung: no tocar nada
+  const medidas = { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0 };
+  const todos = JSON.parse(JSON.stringify(PERFILES));
+  const id = Object.keys(todos).find(k => (todos[k].nombre || '').trim().toUpperCase() === 'BLANCAS BRILLOSAS');
+  if (id) Object.assign(todos[id], medidas);
+  else todos['blancas-brillosas'] = { nombre: 'BLANCAS BRILLOSAS', sensor: 'gap', lectura: '', ribbon: true, densidad: null, velocidad: null, ...medidas };
+  try {
+    await api('PUT', '/api/perfiles', { perfiles: todos });
+    try { localStorage.setItem(MARCA, '1'); } catch (e) {}
+    EDIT_PERF = null;
+    await refrescarEstado();
+  } catch (e) { /* se reintenta la próxima vez que se abra la página */ }
+}
 
 function pintarRollos() {
   if (!EDIT_PERF) EDIT_PERF = JSON.parse(JSON.stringify(PERFILES));
@@ -989,6 +1012,7 @@ function pintarRollos() {
       <div class="botones">
         <button data-acc="cargar" class="primario">Cambiar a este rollo</button>
         <button data-acc="yapuesto" title="Ajusta el sensor sin calibrar (si la impresora ya estaba calibrada para este rollo)">Ya está puesto</button>
+        <button data-acc="centrar" title="Pone el Origen X para que la etiqueta quede al centro del cabezal de 108 mm (el rollo va centrado por las guías)">Centrar X</button>
         <button data-acc="prueba">Prueba de márgenes</button>
         <button data-acc="quitar" class="peligro">Quitar</button>
       </div>
@@ -1012,6 +1036,14 @@ async function guardarPerfiles() {
 
 async function accionRollo(id, acc, boton) {
   const msg = $('#rol-msg');
+  if (acc === 'centrar') {
+    const p = EDIT_PERF[id], c = Math.max(1, p.columnas | 0);
+    const total = c * (+p.ancho || 0) + (c - 1) * (+p.separacion || 0);
+    if (!(total > 0) || total > ANCHO_CABEZAL_MM) return mensaje(msg, 'Revisa el ancho: debe ser mayor que 0 y no pasar los 108 mm.', 'mal');
+    p.referenciaX = Math.round((ANCHO_CABEZAL_MM - total) / 2 * PMM);
+    pintarRollos();
+    return mensaje(msg, `Origen X = ${p.referenciaX / PMM} mm (centrado). Pulsa "Guardar cambios" y luego "Prueba de márgenes".`, 'ok');
+  }
   boton.disabled = true;
   try {
     if (acc === 'quitar') {
@@ -1072,6 +1104,7 @@ $('#ver-buscar').onclick = async () => {
 // ─── Inicio ─────────────────────────────────────────────────────────
 (async () => {
   await refrescarEstado();
+  await asegurarBlancasBrillosas();
   try { await cargarListaPlantillas(); } catch (e) { /* sin servidor */ }
   await elegirParaImprimir();
   abrirEnEditor(nuevaPlantilla());
