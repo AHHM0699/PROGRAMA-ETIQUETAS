@@ -979,11 +979,14 @@ const ANCHO_CABEZAL_MM = 108;
 //  · PRECIOS: medido con wincha sobre fotos (papel ~101 mm): 3 columnas de
 //    30 × 20 mm, 3 mm entre columnas y ~3 mm entre filas → ancho total
 //    96 mm, Origen X 6 mm. Reemplaza al "2 COLUMNAS 20x30" (medida errada).
+// v2: lectura TRANSMISIVA fija. Con "Automática", si el rollo anterior era
+// Conmemorativas (gap reflectivo) el sensor seguía en reflectivo, no veía el
+// gap de estos papeles y la impresora seguía de largo.
 const ROLLOS_MEDIDOS = [
-  { id: 'blancas-brillosas', marca: 'rollo-blancas-brillosas-v1', nombre: 'BLANCAS BRILLOSAS',
-    medidas: { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0 } },
-  { id: 'precios', marca: 'rollo-precios-v1', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
-    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3 } },
+  { id: 'blancas-brillosas', marca: 'rollo-blancas-brillosas-v2', nombre: 'BLANCAS BRILLOSAS',
+    medidas: { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0, sensor: 'gap', lectura: 'transmissive' } },
+  { id: 'precios', marca: 'rollo-precios-v2', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
+    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3, sensor: 'gap', lectura: 'transmissive' } },
 ];
 async function asegurarRollosMedidos() {
   if (!Object.keys(PERFILES).length) return;           // sin respuesta del Samsung: no tocar nada
