@@ -976,14 +976,14 @@ const ANCHO_CABEZAL_MM = 108;
 // Origen X = (108 − ancho total) / 2.
 //  · BLANCAS BRILLOSAS: papel 62 × 35 mm, 2.5 mm a cada lado, 1 mm abajo y
 //    2 mm arriba → etiqueta 57 × 32 mm, Origen X 25.5 mm.
-//  · 2 COLUMNAS 20x30: medido con wincha sobre fotos (papel ~45.5 mm):
-//    etiquetas de 20 × 30 mm, 3 mm entre columnas y 3 mm entre filas →
-//    ancho total 43 mm, Origen X 32.5 mm.
+//  · PRECIOS: medido con wincha sobre fotos (papel ~101 mm): 3 columnas de
+//    30 × 20 mm, 3 mm entre columnas y ~3 mm entre filas → ancho total
+//    96 mm, Origen X 6 mm. Reemplaza al "2 COLUMNAS 20x30" (medida errada).
 const ROLLOS_MEDIDOS = [
   { id: 'blancas-brillosas', marca: 'rollo-blancas-brillosas-v1', nombre: 'BLANCAS BRILLOSAS',
     medidas: { ancho: 57, alto: 32, referenciaX: Math.round(25.5 * PMM), referenciaY: 0, columnas: 1, separacion: 0 } },
-  { id: 'dos-columnas-20x30', marca: 'rollo-dos-columnas-20x30-v1', nombre: '2 COLUMNAS 20x30',
-    medidas: { ancho: 20, alto: 30, referenciaX: Math.round(32.5 * PMM), referenciaY: 0, columnas: 2, separacion: 3 } },
+  { id: 'precios', marca: 'rollo-precios-v1', nombre: 'PRECIOS', antes: ['dos-columnas-20x30'],
+    medidas: { ancho: 30, alto: 20, referenciaX: Math.round(6 * PMM), referenciaY: 0, columnas: 3, separacion: 3 } },
 ];
 async function asegurarRollosMedidos() {
   if (!Object.keys(PERFILES).length) return;           // sin respuesta del Samsung: no tocar nada
@@ -992,8 +992,8 @@ async function asegurarRollosMedidos() {
   if (!pend.length) return;
   const todos = JSON.parse(JSON.stringify(PERFILES));
   for (const r of pend) {
-    const id = Object.keys(todos).find(k => (todos[k].nombre || '').trim().toUpperCase() === r.nombre);
-    if (id) Object.assign(todos[id], r.medidas);
+    const id = Object.keys(todos).find(k => (todos[k].nombre || '').trim().toUpperCase() === r.nombre || (r.antes || []).includes(k));
+    if (id) Object.assign(todos[id], r.medidas, { nombre: r.nombre });
     else todos[r.id] = { nombre: r.nombre, sensor: 'gap', lectura: '', ribbon: true, densidad: null, velocidad: null, ...r.medidas };
   }
   try {
