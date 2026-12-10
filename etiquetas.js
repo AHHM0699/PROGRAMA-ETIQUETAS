@@ -226,6 +226,24 @@ async function esperarLista(maxMs = 60000) {
   throw new Error('La impresora no volvió a quedar lista');
 }
 
+// Calibra y comprueba que la impresora no haya cambiado sola el sensor.
+// Visto el 2026-12-10: con PRECIOS (gap, transmisiva) quedaba en reflectiva
+// después de calibrar. Si pasa, se vuelve a fijar y se calibra una vez más;
+// si insiste, se avisa en vez de dejarla imprimiendo de largo.
+async function calibrarVerificando(p) {
+  for (let intento = 1; intento <= 2; intento++) {
+    await accion('calibrate_sensor');
+    await esperarLista();
+    const sensor = await getval('media_sensor'), lectura = await getval('sensor_select');
+    const okSensor = sensor === p.sensor, okLectura = !p.lectura || lectura === p.lectura;
+    if (okSensor && okLectura) return;
+    log(`Tras calibrar quedó sensor ${sensor}, lectura ${lectura} (el rollo pide ${p.sensor}${p.lectura ? ', ' + p.lectura : ''}); intento ${intento}`);
+    if (intento === 2) throw new Error(`La impresora se pasa sola a "${sensor}${lectura ? ' (' + lectura + ')' : ''}" al calibrar: no encuentra el gap con la lectura ${p.lectura || 'elegida'}. Revisa que el sensor quede debajo de una etiqueta (no en el espacio entre columnas) o prueba la otra lectura.`);
+    if (!okSensor) { await setval('media_sensor', p.sensor); await esperar(300); }
+    if (p.lectura) { await setval('sensor_select', p.lectura); await esperar(300); }
+  }
+}
+
 // ─── Trabajos TSPL ──────────────────────────────────────────────────
 // SIZE siempre con el ancho del cabezal: con un ancho menor la impresora
 // centra la ventana y el origen X se movería al cambiar el tamaño.
@@ -332,6 +350,11 @@ async function verificarParaImprimir(idPerfil) {
   if (!est) throw Object.assign(new Error('La impresora no contesta'), { codigo: 503 });
   if (est.cabezalAbierto) throw Object.assign(new Error('El cabezal está abierto'), { codigo: 409 });
   if (!est.listo) throw Object.assign(new Error(`La impresora no está lista (estado ${est.crudo})`), { codigo: 409 });
+  // Que el sensor siga como pide el rollo: si cambió, imprimiría de largo.
+  const p = perfiles()[idPerfil];
+  const sensor = await getval('media_sensor'), lectura = p.lectura ? await getval('sensor_select') : null;
+  if (sensor !== p.sensor || (p.lectura && lectura !== p.lectura))
+    throw Object.assign(new Error(`La impresora tiene el sensor en "${sensor}${lectura ? ' (' + lectura + ')' : ''}" y el rollo "${p.nombre}" pide "${p.sensor}${p.lectura ? ' (' + p.lectura + ')' : ''}". Toca "Cambiar a este rollo" en la pestaña Rollos.`), { codigo: 409 });
 }
 
 // ─── Actualización de la página desde GitHub ────────────────────────
@@ -454,16 +477,18 @@ const RUTAS = {
       }
       const lectura = await getval('sensor_select');
       if (p.lectura && lectura !== p.lectura) throw new Error(`La impresora no aceptó la lectura del sensor (quedó en "${lectura}")`);
-      if (p.sensor !== 'continuous' && !body.sinCalibrar) { await accion('calibrate_sensor'); await esperarLista(); }
+      if (p.sensor !== 'continuous' && !body.sinCalibrar) await calibrarVerificando(p);
+      const fin = { sensor: await getval('media_sensor'), lectura: await getval('sensor_select') };
       guardarJSON(F_ESTADO, { ...estadoGuardado(), perfil: body.perfil, desde: new Date().toISOString() });
-      log(`Rollo cambiado a "${p.nombre}" (sensor ${sensor}, lectura ${lectura})`);
-      return { ok: true, sensor, lectura };
+      log(`Rollo cambiado a "${p.nombre}" (sensor ${fin.sensor}, lectura ${fin.lectura})`);
+      return { ok: true, ...fin };
     });
   },
 
   'POST /api/calibrar': async () => imp.turno(async () => {
-    await accion('calibrate_sensor');
-    await esperarLista();
+    const p = perfiles()[estadoGuardado().perfil];
+    if (p && p.sensor !== 'continuous') await calibrarVerificando(p);
+    else { await accion('calibrate_sensor'); await esperarLista(); }
     log('Calibración hecha');
     return { ok: true };
   }),
