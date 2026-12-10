@@ -1010,6 +1010,9 @@ async function asegurarRollosMedidos() {
 function pintarRollos() {
   if (!EDIT_PERF) EDIT_PERF = JSON.parse(JSON.stringify(PERFILES));
   $('#rol-actual').textContent = ESTADO.perfil ? `Rollo cargado: ${nombrePerfil(ESTADO.perfil)} · sensor de la impresora: ${ESTADO.sensor || '?'}${ESTADO.lectura ? ' (' + ESTADO.lectura + ')' : ''}` : 'Todavía no se eligió qué rollo está cargado.';
+  const pc = PERFILES[ESTADO.perfil];
+  if (pc && ESTADO.sensor && (ESTADO.sensor !== pc.sensor || (pc.lectura && ESTADO.lectura && ESTADO.lectura !== pc.lectura)))
+    $('#rol-actual').textContent += ` ⚠️ No coincide con el rollo (${pc.sensor}${pc.lectura ? ' ' + pc.lectura : ''}): toca "Cambiar a este rollo" en ${nombrePerfil(ESTADO.perfil)}.`;
   const campos = [['nombre', 'Nombre', 'text'], ['ancho', 'Ancho (mm)', 'number'], ['alto', 'Alto (mm)', 'number'],
     ['sensor', 'Sensor', 'sel'], ['lectura', 'Lectura del sensor', 'lectura'], ['refXmm', 'Origen X (mm)', 'number'], ['refYmm', 'Origen Y (mm)', 'number'],
     ['columnas', 'Columnas', 'number'], ['separacion', 'Separación entre columnas (mm)', 'number'],
