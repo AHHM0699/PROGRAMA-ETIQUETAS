@@ -251,6 +251,21 @@ async function asegurarImagenes(pl) {
   }
 }
 
+// Arma una fila del rollo con una etiqueta distinta por columna.
+// rs: dibujos (todos del mismo tamaño W×H); paso: puntos entre columnas.
+// Siempre del ancho de col columnas, aunque la última fila venga incompleta.
+function componerFila(rs, paso, col) {
+  const { W, H } = rs[0], bpf = Math.ceil(W / 8);
+  const ancho = (Math.max(col, rs.length) - 1) * paso + W, bpfF = Math.ceil(ancho / 8);
+  const out = new Uint8Array(bpfF * H);
+  rs.forEach((r, c) => {
+    const x0 = c * paso;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      if (r.bits[y * bpf + (x >> 3)] & (0x80 >> (x & 7))) { const X = x0 + x; out[y * bpfF + (X >> 3)] |= 0x80 >> (X & 7); }
+  });
+  return { bits: out, ancho, alto: H };
+}
+
 function aBase64(u8) {
   let s = '';
   for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
@@ -601,10 +616,40 @@ $('#imp-boton').onclick = async () => {
     }
     if (malas.length) throw new Error(malas.join(' | ') + (LISTA ? ' — No se imprimió nada.' : ''));
 
-    detener.classList.toggle('oculto', tandas.length < 2);
+    detener.classList.toggle('oculto', tandas.length < 2);  // con páginas se detiene entre envíos
     detener.onclick = () => { parar = true; detener.disabled = true; };
     detener.disabled = false;
-    for (const [i, t] of tandas.entries()) {
+    const col = Math.max(1, perfil.columnas | 0);
+    const porPaginas = (ESTADO.capacidades || []).includes('paginas');
+    if (!porPaginas && col > 1 && LISTA) throw new Error('Para imprimir una lista en un rollo de varias columnas hay que actualizar el programa del Samsung (etiquetas.js). No se imprimió nada.');
+    if (porPaginas) {
+      // Cada etiqueta en su lugar: se llenan las columnas de izquierda a
+      // derecha y se manda todo junto (en tandas de hasta 50 filas).
+      const etq = [];
+      for (const t of tandas) for (let k = 0; k < t.copias; k++) etq.push(t);
+      const paso = Math.round((perfil.ancho + (+perfil.separacion || 0)) * PMM);
+      const totalFilas = Math.ceil(etq.length / col), POR_ENVIO = 50;
+      for (let f0 = 0; f0 < totalFilas && !parar; f0 += POR_ENVIO) {
+        const paginas = []; let fila = null, cuenta = 0;
+        for (let f = f0; f < Math.min(totalFilas, f0 + POR_ENVIO); f++) {
+          const grupo = etq.slice(f * col, f * col + col);
+          const rs = [], cache = new Map();
+          for (const t of grupo) {
+            const clave = `${t.fila}|${t.n}`;
+            if (!cache.has(clave)) cache.set(clave, dibujar(IMP, perfil, valoresImprimir(t.n, t.fila)));
+            rs.push(cache.get(clave));
+          }
+          fila = componerFila(rs, paso, col);
+          paginas.push(aBase64(fila.bits)); cuenta += grupo.length;
+          if (grupo[grupo.length - 1].fila !== undefined) verFila(grupo[grupo.length - 1].fila);
+        }
+        if (totalFilas > POR_ENVIO) mensaje($('#imp-msg'), `Enviando filas ${f0 + 1} a ${f0 + paginas.length} de ${totalFilas}…`);
+        await api('POST', '/api/imprimir', { perfil: IMP.perfil, nombre: IMP.nombre, ancho: fila.ancho, alto: fila.alto, paginas, etiquetas: cuenta }, 60000);
+        enviadas += cuenta;
+        if (numerada) $('#imp-num').value = etq[enviadas - 1].n + 1;
+      }
+    }
+    else for (const [i, t] of tandas.entries()) {
       if (parar) break;
       const r = dibujar(IMP, perfil, valoresImprimir(t.n, t.fila));
       if (tandas.length > 1) mensaje($('#imp-msg'), `Enviando ${i + 1} de ${tandas.length}${t.fila !== undefined ? ` (fila ${t.fila + 1})` : ''}…`);

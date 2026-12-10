@@ -286,6 +286,24 @@ function trabajoBitmap(p, bitsB64, anchoPts, altoPts, copias) {
   ]);
 }
 
+// Varias páginas (filas del rollo) en UN solo trabajo: cada página ya viene
+// armada desde el navegador con una etiqueta distinta en cada columna.
+// Un solo envío evita que la impresora avance papel de más entre trabajos.
+const MAX_PAGINAS = 200;
+function trabajoPaginas(p, paginas, anchoPts, altoPts) {
+  const bpf = Math.ceil(anchoPts / 8);
+  if (!(anchoPts > 0 && altoPts > 0)) throw Object.assign(new Error('Tamaño de página inválido'), { codigo: 400 });
+  if (anchoPts + (p.referenciaX | 0) > ANCHO_CABEZAL + 16) throw Object.assign(new Error('La fila pasa los 108 mm del cabezal'), { codigo: 400 });
+  const partes = [Buffer.from(cabeceraTSPL(p), 'latin1')];        // termina en CLS
+  paginas.forEach((b64, i) => {
+    const bits = Buffer.from(String(b64), 'base64');
+    if (bits.length !== bpf * altoPts) throw Object.assign(new Error(`Página ${i + 1}: ${bits.length} bytes, se esperaban ${bpf * altoPts}`), { codigo: 400 });
+    for (let k = 0; k < bits.length; k++) bits[k] = ~bits[k] & 0xff;   // TSPL: 0 = negro
+    partes.push(Buffer.from(`${i ? 'CLS\r\n' : ''}BITMAP 0,0,${bpf},${altoPts},0,`, 'latin1'), bits, Buffer.from('\r\nPRINT 1,1\r\n', 'latin1'));
+  });
+  return Buffer.concat(partes);
+}
+
 // Prueba de márgenes con comandos nativos: marco a 2 mm y cruz al centro.
 function trabajoPrueba(p) {
   const W = Math.round(p.ancho * PUNTOS_MM), H = Math.round(p.alto * PUNTOS_MM), m = 16;
@@ -386,7 +404,7 @@ let ultimoEstado = null;
 const RUTAS = {
   'GET /api/estado': async () => {
     const ps = perfiles(), st = estadoGuardado();
-    const base = { conectada: imp.conectada, impresora: `${IMP_HOST}:${IMP_PUERTO}`, perfil: st.perfil || null, perfiles: ps };
+    const base = { conectada: imp.conectada, impresora: `${IMP_HOST}:${IMP_PUERTO}`, perfil: st.perfil || null, perfiles: ps, capacidades: ['paginas'] };
     if (!imp.conectada) return base;
     // Imprimiendo o calibrando: no esperar en la cola ni preguntarle a la
     // impresora; contestar con lo último que se supo.
@@ -466,6 +484,18 @@ const RUTAS = {
   'POST /api/imprimir': async (q, body) => {
     const p = perfiles()[body.perfil];
     if (!p) throw Object.assign(new Error('Perfil desconocido'), { codigo: 404 });
+    if (Array.isArray(body.paginas)) {
+      const n = body.paginas.length;
+      if (!n || n > MAX_PAGINAS) throw Object.assign(new Error(`Entre 1 y ${MAX_PAGINAS} filas por envío`), { codigo: 400 });
+      const trabajo = trabajoPaginas(p, body.paginas, body.ancho | 0, body.alto | 0);
+      return imp.turno(async () => {
+        await verificarParaImprimir(body.perfil);
+        await imp.escribir(trabajo);
+        dejarQuieta(msImpresion(p, n));
+        log(`Impresas ${n} fila(s) (${body.etiquetas | 0 || '?'} etiqueta(s)) "${body.nombre || 'sin nombre'}" en ${p.nombre} (${trabajo.length} bytes)`);
+        return { ok: true, filas: n };
+      });
+    }
     const copias = Math.min(Math.max(1, body.copias | 0), 500);
     const trabajo = trabajoBitmap(p, body.bits, body.ancho | 0, body.alto | 0, copias);
     return imp.turno(async () => {
